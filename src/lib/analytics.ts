@@ -16,11 +16,11 @@ export function installAnalytics(router: Router, id: string | undefined) {
   tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id
   document.head.appendChild(tag)
 
-  // Give each hash route a distinct report path without forwarding query strings.
+  // Give each page a distinct report path without forwarding query strings.
   router.afterEach((to, from, failure) => {
     if (failure || !to.name || (from.name && to.path === from.path)) return
     window.gtag('event', 'page_view', {
-      page_title: to.name === 'index' ? document.title : String(to.name) + ' | Web Audio',
+      page_title: document.title,
       page_location: location.origin + to.path,
     })
   })

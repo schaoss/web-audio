@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from '@unocss/vite'
 import { fileURLToPath, URL } from 'node:url'
+import { pages } from './build/pages'
 
 export default defineConfig({
   resolve: {
@@ -9,5 +10,5 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
-  plugins: [vue(), UnoCSS()],
+  plugins: [vue(), UnoCSS(), pages()],
 })

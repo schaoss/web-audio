@@ -35,10 +35,7 @@
       :aria-label="isShow ? '關閉選單' : '開啟選單'"
       @click="toggleMenu()"
     >
-      <i
-        class="fas text-lg"
-        :class="isShow ? 'fa-times' : 'fa-bars'"
-      />
+      <Icon :name="isShow ? 'times' : 'bars'" />
     </button>
 
     <!-- Main content -->
@@ -58,10 +55,7 @@
               :aria-expanded="isShow"
               @click="toggleMenu"
             >
-              <i
-                class="fas fa-bars"
-                aria-hidden="true"
-              />
+              <Icon name="bars" />
             </button>
           </template>
         </component>
@@ -73,6 +67,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import Icon from '@/components/Icon.vue'
 import Nav from '@/components/Nav.vue'
 
 const isShow = ref(false)
@@ -94,7 +89,9 @@ async function toggleMenu() {
   if (isShow.value) return closeMenu()
   isShow.value = true
   await nextTick()
-  sidebar.value?.querySelector<HTMLElement>('.router-link-exact-active')?.focus()
+  const active = sidebar.value?.querySelector<HTMLElement>('[aria-current="page"]')
+  active?.focus({ preventScroll: true })
+  active?.scrollIntoView({ block: 'center', inline: 'nearest' })
 }
 
 watch(() => route.path, () => {
