@@ -3,14 +3,12 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Guitar Tuner
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
         @click="playHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         @click="reset"
@@ -21,19 +19,16 @@
     <div id="config">
       <div class="audio-note">
         <h3><span>設定</span></h3>
-        <div class="item">
-          <label for="standardA4Range">A4 : <span>{{ standardA4 }}</span> </label>
-          <input
-            id="standardA4Range"
-            v-model.number="standardA4"
-            type="range"
-            min="430"
-            max="450"
-            step="1"
-            class="accent-primary"
-            @input="changeConfigHandler"
-          >
-        </div>
+        <RangeControl
+          id="standardA4Range"
+          v-model="standardA4"
+          label="A4"
+          unit="Hz"
+          :min="430"
+          :max="450"
+          :step="1"
+          @input="changeConfigHandler"
+        />
         <div class="item">
           <label for="tuning">調弦法 : <span /></label>
           <select
@@ -62,19 +57,16 @@
             </option>
           </select>
         </div>
-        <div class="item">
-          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
-          <input
-            id="volumeRange"
-            v-model.number="volume"
-            type="range"
-            min="0"
-            max="5"
-            step="0.1"
-            class="accent-primary"
-            @input="changeConfigHandler"
-          >
-        </div>
+        <RangeControl
+          id="volumeRange"
+          v-model="volume"
+          label="volume"
+          unit="×"
+          :min="0"
+          :max="5"
+          :step="0.1"
+          @input="changeConfigHandler"
+        />
       </div>
     </div>
     <div id="notes">
@@ -89,14 +81,17 @@
       </button>
     </div>
     <div id="display">
-      <h1 class="text-3xl font-bold text-center my-8">
+      <h2 class="text-3xl font-bold text-center my-8">
         {{ note }}
-      </h1>
+      </h2>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 

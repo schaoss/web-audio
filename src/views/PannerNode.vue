@@ -3,14 +3,12 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       2D Panner Node
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
         @click="clickHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         @click="reset"
@@ -21,35 +19,29 @@
     <div id="config">
       <div class="audio-note">
         <h3><span>音源</span></h3>
-        <div class="item">
-          <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
-          <input
-            id="frequencyRange"
-            v-model.number="frequency"
-            type="range"
-            min="0"
-            max="1960"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="frequencyRange"
+          v-model="frequency"
+          label="frequency"
+          unit="Hz"
+          :min="0"
+          :max="1960"
+          :step="1"
+          @input="changeHandler"
+        />
       </div>
       <div class="audio-note">
         <h3><span>增益節點</span></h3>
-        <div class="item">
-          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
-          <input
-            id="volumeRange"
-            v-model.number="volume"
-            type="range"
-            min="0"
-            max="5"
-            step="0.1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="volumeRange"
+          v-model="volume"
+          label="volume"
+          unit="×"
+          :min="0"
+          :max="5"
+          :step="0.1"
+          @input="changeHandler"
+        />
       </div>
     </div>
     <div
@@ -61,7 +53,7 @@
         v-for="(position, key) in dragData"
         :id="key"
         :key="key"
-        :style="{left: position.x + 'px', top: position.y + 'px'}"
+        :style="{left: position.x * extent.x + 'px', top: position.y * extent.y + 'px'}"
         @pointerdown="grab"
         @pointermove="move($event, key)"
         @keydown="nudge($event, key)"
@@ -73,6 +65,9 @@
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { useResizeObserver } from '@vueuse/core'
 import { reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
@@ -136,17 +131,19 @@ function setNoteConfig() {
 
 type Target = keyof typeof dragData
 const diameter = 70
+const extent = reactive({ x: 1, y: 1 })
+const soundSpace = { x: 1, y: 1 }
 let offsetX = 0
 let offsetY = 0
 
 function setPosition(key: Target, x: number, y: number) {
-  const bounds = area.value!
   const point = dragData[key]
-  point.x = Math.max(0, Math.min(x, bounds.clientWidth - diameter))
-  point.y = Math.max(0, Math.min(y, bounds.clientHeight - diameter))
+  // Keep normalized positions independent of the screen's orientation.
+  point.x = Math.max(0, Math.min(x / extent.x, 1))
+  point.y = Math.max(0, Math.min(y / extent.y, 1))
   const node = key === 'listener' ? listener : panner
-  node.positionX.value = point.x
-  node.positionY.value = point.y
+  node.positionX.value = point.x * soundSpace.x
+  node.positionY.value = point.y * soundSpace.y
 }
 
 function grab(event: PointerEvent) {
@@ -173,17 +170,22 @@ function nudge(event: KeyboardEvent, key: Target) {
   const delta = shifts[event.key]
   if (!delta) return
   event.preventDefault()
-  setPosition(key, dragData[key].x + delta[0], dragData[key].y + delta[1])
+  setPosition(key, dragData[key].x * extent.x + delta[0], dragData[key].y * extent.y + delta[1])
 }
 
-useResizeObserver(area, () => {
-  setPosition('listener', dragData.listener.x, dragData.listener.y)
-  setPosition('source', dragData.source.x, dragData.source.y)
-})
+function measure() {
+  if (!area.value) return
+  extent.x = Math.max(1, area.value.clientWidth - diameter)
+  extent.y = Math.max(1, area.value.clientHeight - diameter)
+}
+
+useResizeObserver(area, measure)
 
 onMounted(() => {
   panner.positionZ.value = 1
   panner.rolloffFactor = 0.1
+  measure()
+  Object.assign(soundSpace, extent)
   reset()
   oscillator.connect(gainNode)
   gainNode.connect(panner)
@@ -206,6 +208,12 @@ onBeforeUnmount(() => {
   }
   .item {
     grid-template-columns: 1fr;
+  }
+  @media (max-width: 560px) {
+    .item :deep(.range-header) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 }
 
@@ -234,6 +242,9 @@ onBeforeUnmount(() => {
   }
   #source {
     background-color: #99691c;
+  }
+  button:focus {
+    z-index: 1;
   }
 }
 </style>

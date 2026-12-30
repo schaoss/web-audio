@@ -14,6 +14,22 @@ html.dark {
   outline-offset: 3px;
 }
 
+.overview {
+  font-family: system-ui, sans-serif;
+  color: #2c3e50;
+  padding: 24px 0;
+  line-height: 1.75;
+
+  h1 {
+    font-size: 1.65rem;
+    text-align: center;
+    font-weight: 700;
+  }
+  p { margin-block: 1rem; }
+  a { color: #10695f; text-decoration: underline; }
+  li a { display: block; padding-block: 8px; }
+}
+
 main > :not(#sequencer) {
   width: min(100% - 32px, clamp(640px, 52vw, 800px));
   margin: 0 auto;
@@ -78,6 +94,14 @@ main > :not(#sequencer) {
     audio {
       grid-column: 1 / -1;
     }
+  }
+}
+
+// Keep the menu and floating stop button clear of the sliders in landscape.
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 540px) and (max-width: 783px) {
+  main > :not(#sequencer) {
+    margin-left: 72px;
+    width: min(640px, 100% - 88px);
   }
 }
 

@@ -84,6 +84,10 @@ src/
 
 ## 範例說明
 
+首頁可直達[音序器](https://webaudio.garyc.fyi/sequencer/)、[麥克風吉他調音器](https://webaudio.garyc.fyi/guitar-tuner-2.0/)與[變聲器](https://webaudio.garyc.fyi/voice-changer/)。各範例有操作提示和相關文章，連結的數字沿用文章標題編號（從 00 起算）。音序器的教學放在選單裡，手機橫放時保留完整編曲區。
+
+點選滑桿旁的數字可直接輸入，按 Enter 或移開焦點套用。播放或收音時若往下捲，選單旁會出現暫停或停止鍵。
+
 | 頁面 | 說明 |
 |------|------|
 | Web Audio API | 基礎 Web Audio API 操作：振盪器、濾波器 |
@@ -100,11 +104,13 @@ src/
 
 ### 分享音序器編曲
 
+從空格起筆會連續填入，從亮格起筆則連續擦除，同一筆折返不會重複切換。清除或隨機編排後，8 秒內可復原該音軌。再次編輯、切換音軌或離開頁面會結束這次復原機會。
+
 編輯格子或調整 BPM 後，直接複製網址即可分享。拖曳會在放開時更新網址。每列 16 格用四位十六進位數字表示，從左至右對應最高位到最低位。`d` 表示鼓組，`l` 表示旋律。空白音軌省略，Clap 有啟用的格子時才會在 `d` 末尾加上第七段。[第 23 天的舊連結](iron-man-30-days/23-sequencer-2.md) 仍沿用前六列，Clap 預設靜音。
 
 ## 網站部署
 
-Cloudflare Workers Static Assets 使用根目錄版 `dist/`。既有 GitHub Pages 另建置 `dist-pages/`，以保留文章中的 `/web-audio/#/…` 連結。[網域切換、GA4 與回復步驟](DEPLOY.md)。
+Cloudflare Workers Static Assets 發布 `dist/`。[範例清單](src/lib/demos.ts) 同時提供路由、目錄和教學連結。[建置外掛](build/pages.ts) 為首頁和 11 個範例產生獨立 HTML、分享資訊、[網站地圖](https://webaudio.garyc.fyi/sitemap.xml) 和 robots.txt。舊的 `/#/sequencer?bpm=95` 會轉到 `/sequencer/?bpm=95`。GitHub Pages 目前只發布轉址頁，`dist-pages/` 保留作為備援。[網域切換、GA4 與回復步驟](DEPLOY.md)。
 
 ## License
 

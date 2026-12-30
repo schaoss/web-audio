@@ -3,14 +3,13 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Source
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
+        :microphone="sourceType === '2'"
         @click="clickHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         @click="reset"
@@ -65,32 +64,26 @@
               </option>
             </select>
           </div>
-          <div class="item">
-            <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
-            <input
-              id="frequencyRange"
-              v-model.number="frequency"
-              type="range"
-              min="0"
-              max="4000"
-              step="1"
-              class="accent-primary"
-              @input="changeHandler"
-            >
-          </div>
-          <div class="item">
-            <label for="detuneRange">detune : <span>{{ detune }}</span> </label>
-            <input
-              id="detuneRange"
-              v-model.number="detune"
-              type="range"
-              min="-2000"
-              max="2000"
-              step="1"
-              class="accent-primary"
-              @input="changeHandler"
-            >
-          </div>
+          <RangeControl
+            id="frequencyRange"
+            v-model="frequency"
+            label="frequency"
+            unit="Hz"
+            :min="0"
+            :max="4000"
+            :step="1"
+            @input="changeHandler"
+          />
+          <RangeControl
+            id="detuneRange"
+            v-model="detune"
+            label="detune"
+            unit="ct"
+            :min="-2000"
+            :max="2000"
+            :step="1"
+            @input="changeHandler"
+          />
         </div>
         <div v-show="sourceType==='1'">
           <div class="item">
@@ -126,6 +119,9 @@
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { useRafFn } from '@vueuse/core'
 import { useAudioContext } from '@/composables/useAudioContext'

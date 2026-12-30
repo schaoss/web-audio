@@ -3,14 +3,12 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Stereo Panner Node
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
         @click="clickHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         @click="reset"
@@ -46,70 +44,60 @@
             </option>
           </select>
         </div>
-        <div class="item">
-          <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
-          <input
-            id="frequencyRange"
-            v-model.number="frequency"
-            type="range"
-            min="0"
-            max="4000"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
-        <div class="item">
-          <label for="detuneRange">detune : <span>{{ detune }}</span> </label>
-          <input
-            id="detuneRange"
-            v-model.number="detune"
-            type="range"
-            min="-2000"
-            max="2000"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="frequencyRange"
+          v-model="frequency"
+          label="frequency"
+          unit="Hz"
+          :min="0"
+          :max="4000"
+          :step="1"
+          @input="changeHandler"
+        />
+        <RangeControl
+          id="detuneRange"
+          v-model="detune"
+          label="detune"
+          unit="ct"
+          :min="-2000"
+          :max="2000"
+          :step="1"
+          @input="changeHandler"
+        />
       </div>
       <div class="audio-note">
         <h3><span>增益節點</span></h3>
-        <div class="item">
-          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
-          <input
-            id="volumeRange"
-            v-model.number="volume"
-            type="range"
-            min="0"
-            max="5"
-            step="0.1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="volumeRange"
+          v-model="volume"
+          label="volume"
+          unit="×"
+          :min="0"
+          :max="5"
+          :step="0.1"
+          @input="changeHandler"
+        />
       </div>
       <div class="audio-note">
         <h3><span>雙聲道節點</span></h3>
-        <div class="item">
-          <label for="pan">pan : <span>{{ pan }}</span> </label>
-          <input
-            id="pan"
-            v-model.number="pan"
-            type="range"
-            min="-1"
-            max="1"
-            step="0.01"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="pan"
+          v-model="pan"
+          label="pan"
+          :min="-1"
+          :max="1"
+          :step="0.01"
+          @input="changeHandler"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 

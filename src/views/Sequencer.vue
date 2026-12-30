@@ -1,5 +1,8 @@
 <template>
   <div id="sequencer">
+    <h1 class="sr-only">
+      鼓組與旋律音序器
+    </h1>
     <div
       id="config"
       :class="tab === 0 ? 'drum' : 'lead'"
@@ -8,16 +11,13 @@
         :aria-label="tab === 0 ? '切換至旋律' : '切換至鼓組'"
         @click="tabHandler"
       >
-        <i
-          class="fas"
-          :class="tab === 0 ? 'fa-drum' : 'fa-music'"
-        />
+        <Icon :name="tab === 0 ? 'drum' : 'music'" />
       </button>
       <button
         aria-label="隨機編排"
         @click="random"
       >
-        <i class="fas fa-random" />
+        <Icon name="random" />
       </button>
       <div id="play">
         <button
@@ -25,10 +25,7 @@
           :aria-pressed="isPlaying"
           @click="playHandler"
         >
-          <i
-            class="fas"
-            :class="isPlaying ? 'fa-pause' : 'fa-play'"
-          />
+          <Icon :name="isPlaying ? 'pause' : 'play'" />
         </button>
       </div>
       <div id="bpm">
@@ -37,7 +34,7 @@
           :disabled="BPM <= 40"
           @click="decreaseBPM"
         >
-          <i class="fas fa-minus" />
+          <Icon name="minus" />
         </button>
         <output>{{ BPM }} <small>bpm</small></output>
         <button
@@ -45,19 +42,31 @@
           :disabled="BPM >= 300"
           @click="increaseBPM"
         >
-          <i class="fas fa-plus" />
+          <Icon name="plus" />
         </button>
       </div>
       <button
+        v-if="undoRows"
+        class="undo"
+        aria-label="復原上次清除或隨機編排"
+        title="復原"
+        @click="undo"
+      >
+        <Icon name="undo" />
+      </button>
+      <button
+        class="clear"
         aria-label="清除目前音軌"
         @click="reset"
       >
-        <i class="fas fa-trash-alt" />
+        <Icon name="trash-alt" />
       </button>
     </div>
     <div
       id="pad"
       @pointermove="move"
+      @pointerup="endDrag"
+      @pointercancel="endDrag"
       @lostpointercapture="endDrag"
     >
       <div id="timeLine">
@@ -86,19 +95,24 @@
             :aria-pressed="active"
             :data-row="i"
             :data-step="j"
-            @pointerdown="beginDrag($event, row.steps, j)"
+            @pointerdown="beginDrag($event, i, j)"
             @click="keyboardClick($event, row.steps, j)"
           />
         </div>
       </div>
     </div>
     <slot name="menu" />
+    <p class="rotate-tip">
+      橫放手機，格子會更大
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onBeforeUnmount, toRef, watch } from 'vue'
 import * as Tone from 'tone'
+import Icon from '@/components/Icon.vue'
+import { paintLine, type Cell } from '@/lib/stroke'
 import Snare from '../lib/snare'
 import { decodeSequence, drumNames, encodeSequence, leadNotes, stepCount } from '../lib/sequencerQuery'
 import { useRoute, useRouter } from 'vue-router'
@@ -109,7 +123,10 @@ const sequencer = reactive(decodeSequence(route.query))
 const BPM = toRef(sequencer, 'bpm')
 
 function updateLink() {
-  void router.replace({ query: { ...route.query, ...encodeSequence(sequencer) }, hash: route.hash })
+  // Keep the share fields in a stable order even after clearing a track and undoing it.
+  const other = { ...route.query }
+  for (const key of ['bpm', 'd', 'l']) delete other[key]
+  void router.replace({ query: { ...encodeSequence(sequencer), ...other }, hash: route.hash })
 }
 
 // Pasting a different link can reuse the mounted sequencer.
@@ -117,6 +134,7 @@ watch(() => route.query, query => {
   if (route.name !== 'Sequencer') return
   const { bpm, d, l } = encodeSequence(sequencer)
   if (query.bpm === bpm && query.d === d && query.l === l) return
+  discardUndo()
   Object.assign(sequencer, decodeSequence(query))
 })
 
@@ -186,6 +204,7 @@ function playHandler() {
 }
 
 function tabHandler() {
+  discardUndo()
   tab.value = (tab.value + 1) % 2
 }
 
@@ -199,12 +218,37 @@ function increaseBPM() {
   updateLink()
 }
 
+const undoRows = ref<boolean[][]>()
+let undoTimer: ReturnType<typeof setTimeout> | undefined
+
+function discardUndo() {
+  clearTimeout(undoTimer)
+  undoRows.value = undefined
+}
+
+function rememberTrack() {
+  discardUndo()
+  undoRows.value = rows.value.map(row => [...row.steps])
+  undoTimer = setTimeout(discardUndo, 8000)
+}
+
+function undo() {
+  const saved = undoRows.value
+  if (!saved) return
+  rows.value.forEach((row, i) => row.steps.splice(0, stepCount, ...saved[i]))
+  discardUndo()
+  updateLink()
+}
+
 function reset() {
+  if (!rows.value.some(row => row.steps.some(Boolean))) return
+  rememberTrack()
   rows.value.forEach(row => row.steps.fill(false))
   updateLink()
 }
 
 function random() {
+  rememberTrack()
   for (const { steps } of rows.value) {
     for (let i = 0; i < steps.length; i++) steps[i] = Math.random() > 0.8
   }
@@ -225,41 +269,48 @@ function stop() {
   index.value = -1
 }
 
-let pointer: number | undefined
-let last: HTMLElement | null = null
+let stroke: { pointer: number, active: boolean, previous?: Cell } | undefined
 
-function beginDrag(event: PointerEvent, steps: boolean[], step: number) {
-  if (!event.isPrimary || event.button !== 0) return
-  pointer = event.pointerId
-  last = event.currentTarget as HTMLElement
-  last.setPointerCapture(pointer)
+function beginDrag(event: PointerEvent, row: number, step: number) {
+  if (!event.isPrimary || event.button !== 0 || stroke) return
+  discardUndo()
+  const target = event.currentTarget as HTMLElement
+  target.setPointerCapture(event.pointerId)
+  const steps = rows.value[row].steps
   steps[step] = !steps[step]
+  stroke = { pointer: event.pointerId, active: steps[step], previous: { row, step } }
 }
 
 function move(event: PointerEvent) {
-  if (pointer !== event.pointerId) return
+  if (!stroke || stroke.pointer !== event.pointerId) return
   const cell = document.elementFromPoint(event.clientX, event.clientY)
-  if (!(cell instanceof HTMLElement) || cell === last || !cell.matches('#pad .item')) return
-  last = cell
-  const steps = rows.value[Number(cell.dataset.row)].steps
-  const step = Number(cell.dataset.step)
-  steps[step] = !steps[step]
+  if (!(cell instanceof HTMLElement) || !cell.matches('#pad .item')) {
+    stroke.previous = undefined
+    return
+  }
+  const next = { row: Number(cell.dataset.row), step: Number(cell.dataset.step) }
+  const previous = stroke.previous
+  if (previous?.row === next.row && previous.step === next.step) return
+  paintLine(rows.value.map(row => row.steps), previous ?? next, next, stroke.active)
+  stroke.previous = next
 }
 
-function endDrag() {
-  pointer = undefined
-  last = null
-  // Commit an entire stroke at once, not every pointer movement.
+function endDrag(event: PointerEvent) {
+  if (stroke?.pointer !== event.pointerId) return
+  if (event.type === 'pointerup') move(event)
+  stroke = undefined
   updateLink()
 }
 
 function keyboardClick(event: MouseEvent, steps: boolean[], step: number) {
   if (event.detail !== 0) return
+  discardUndo()
   steps[step] = !steps[step]
   updateLink()
 }
 
 onBeforeUnmount(() => {
+  discardUndo()
   stop()
   Tone.getTransport().clear(repeatId)
   for (const node of [kick, hihat, snare, tomL, tomM, tomH, clap, clapFilter, ...leadVoices]) node.dispose()
@@ -304,6 +355,11 @@ onBeforeUnmount(() => {
     &:disabled {
       opacity: .6;
     }
+  }
+  button.undo {
+    color: #172b32;
+    background-color: #99e6d9;
+    background-image: none;
   }
   output {
     min-width: 3.4em;
@@ -378,6 +434,18 @@ onBeforeUnmount(() => {
   }
 }
 
+.rotate-tip { display: none; }
+
+@media (orientation: portrait) and (max-width: 560px) {
+  .rotate-tip {
+    display: block;
+    text-align: center;
+    color: #bcbcbc;
+    font-size: 14px;
+    margin: -33px 52px 0;
+  }
+}
+
 /* On short landscape viewports keep the menu beside the playback controls. */
 @media (orientation: landscape) and (min-width: 480px) and (max-width: 1024px) and (max-height: 540px) {
   #sequencer {
@@ -400,7 +468,10 @@ onBeforeUnmount(() => {
   #config {
     grid-area: 1 / 2;
     display: grid;
-    grid-template-columns: 1fr 1fr var(--key) 2fr var(--key);
+    // Reserve the undo slot so controls stay put when the timeout expires.
+    grid-template-columns: 1fr 1fr var(--key) minmax(164px, 1.6fr) var(--key) var(--key);
+    column-gap: clamp(4px, 1vw, 10px);
+    .clear { grid-column: 6; }
     justify-items: center;
     padding-left: 0;
     margin: 0;

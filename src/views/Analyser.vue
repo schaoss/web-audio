@@ -3,14 +3,13 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Analyser
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
+        microphone
         @click="clickHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         :aria-pressed="isMute"
@@ -35,6 +34,8 @@
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
 import { ref } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 import { useMicPlayback } from '@/composables/useMicPlayback'
