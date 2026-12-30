@@ -10,17 +10,15 @@ jobs:
     strategy:
       matrix:
         node: [22]
-        package_manager: ["pnpm"]
     steps:
       - uses: actions/checkout@v4
       - name: Use Node ${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Setup pnpm
-        run: corepack enable && corepack prepare pnpm@latest --activate
+      - uses: pnpm/action-setup@v4
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
       - name: Run tests
         run: pnpm run test:run
       - name: Build

@@ -1,49 +1,124 @@
 <template>
   <div id="source">
-    <h1 class="text-3xl font-bold text-center my-8 dark:text-white">Source</h1>
+    <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
+      Source
+    </h1>
     <div class="text-center my-4">
-      <button class="btn" @click="clickHandler"> Play / Pause </button>
-      <button class="btn" @click="reset"> Reset </button>
+      <button
+        class="btn"
+        :aria-pressed="isPlaying"
+        @click="clickHandler"
+      >
+        Play / Pause
+      </button>
+      <button
+        class="btn"
+        @click="reset"
+      >
+        Reset
+      </button>
     </div>
     <div id="config">
       <div class="audio-note">
         <h3>
-          <span>音源：</span>
-          <select @change="(e: Event) => sourceType = (e.target as HTMLSelectElement).value" class="styled-select">
-            <option value="0">振盪器</option>
-            <option value="1">Audio Tag</option>
-            <option value="2">麥克風</option>
+          <label for="sourceType">音源：</label>
+          <select
+            id="sourceType"
+            v-model="sourceType"
+            class="styled-select"
+          >
+            <option value="0">
+              振盪器
+            </option>
+            <option value="1">
+              Audio Tag
+            </option>
+            <option value="2">
+              麥克風
+            </option>
           </select>
         </h3>
 
         <div v-show="sourceType==='0'">
           <div class="item">
             <label for="waveType">type : <span>{{ waveType }}</span></label>
-            <select id="waveType" v-model="waveType" @change="changeHandler" class="styled-select">
-              <option value='sine' selected>sine</option>
-              <option value='square'>square</option>
-              <option value='sawtooth'>sawtooth</option>
-              <option value='triangle'>triangle</option>
+            <select
+              id="waveType"
+              v-model="waveType"
+              class="styled-select"
+              @change="changeHandler"
+            >
+              <option
+                value="sine"
+                selected
+              >
+                sine
+              </option>
+              <option value="square">
+                square
+              </option>
+              <option value="sawtooth">
+                sawtooth
+              </option>
+              <option value="triangle">
+                triangle
+              </option>
             </select>
           </div>
           <div class="item">
-            <label for="frequency">frequency : <span>{{frequency}}</span> </label>
-            <input type="range" min="0" max="4000" step="1" id="frequencyRange" v-model="frequency" @input="changeHandler" class="accent-primary">
+            <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
+            <input
+              id="frequencyRange"
+              v-model.number="frequency"
+              type="range"
+              min="0"
+              max="4000"
+              step="1"
+              class="accent-primary"
+              @input="changeHandler"
+            >
           </div>
           <div class="item">
-            <label for="detune">detune : <span>{{detune}}</span> </label>
-            <input type="range" min="-2000" max="2000" step="1" id="detuneRange" v-model="detune" @input="changeHandler" class="accent-primary">
+            <label for="detuneRange">detune : <span>{{ detune }}</span> </label>
+            <input
+              id="detuneRange"
+              v-model.number="detune"
+              type="range"
+              min="-2000"
+              max="2000"
+              step="1"
+              class="accent-primary"
+              @input="changeHandler"
+            >
           </div>
         </div>
         <div v-show="sourceType==='1'">
           <div class="item">
-            <audio id="player" controls preload="auto" class="w-full accent-primary">
-              <source src="../static/Rainy_Day_Games.mp3" type="audio/mp3" />
+            <audio
+              id="player"
+              ref="player"
+              controls
+              preload="none"
+              class="w-full accent-primary"
+            >
+              <source
+                src="../static/Rainy_Day_Games.mp3"
+                type="audio/mpeg"
+              >
             </audio>
           </div>
         </div>
         <div v-show="sourceType ==='2'">
-          <div class="item">{{micOutput}}</div>
+          <MicStatus
+            :active="isPlaying"
+            :pending="pending"
+            :error="error"
+            monitor
+          />
+          <pre
+            v-if="micOutput"
+            class="samples"
+          >{{ micOutput }}</pre>
         </div>
       </div>
     </div>
@@ -51,187 +126,107 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import audioUnlock from '../lib/audioUnlock'
+import { ref, watch, onBeforeUnmount } from 'vue'
+import { useRafFn } from '@vueuse/core'
+import { useAudioContext } from '@/composables/useAudioContext'
+import { useMicrophone } from '@/composables/useMicrophone'
+import MicStatus from '@/components/MicStatus.vue'
 
-const AudioContextClass = window.AudioContext || window.webkitAudioContext
-const audioCtx = new AudioContextClass()
+const { audioCtx, resume } = useAudioContext()
 const gainNode = audioCtx.createGain()
-
+const analyser = audioCtx.createAnalyser()
+analyser.fftSize = 1024
+const mic = useMicrophone(audioCtx, analyser)
+const { error, pending } = mic
 const isPlaying = ref(false)
 const sourceType = ref('0')
-let source: OscillatorNode | MediaElementAudioSourceNode | MediaStreamAudioSourceNode | null = null
-let audioSource: MediaElementAudioSourceNode | null = null
-let micStream: MediaStream | null = null
+const player = ref<HTMLAudioElement>()
+let oscillator: OscillatorNode | undefined
+let audioSource: MediaElementAudioSourceNode | undefined
 const waveType = ref<OscillatorType>('sine')
 const frequency = ref(440)
 const detune = ref(0)
-const micOutput = ref<Float32Array>(new Float32Array(0))
+const micOutput = ref('')
+const samples = new Float32Array(analyser.fftSize)
+const sampling = useRafFn(() => {
+  analyser.getFloatTimeDomainData(samples)
+  micOutput.value = samples.join(', ')
+}, { immediate: false, fpsLimit: 10 })
 
-function clickHandler() {
-  if (isPlaying.value) {
+async function clickHandler() {
+  if (isPlaying.value || pending.value) {
     stop()
-  } else {
-    play()
+    return
   }
+  resume()
+  if (sourceType.value === '2') {
+    if (!await mic.start()) return
+    analyser.connect(gainNode)
+    sampling.resume()
+  }
+  isPlaying.value = true
+  gainNode.connect(audioCtx.destination)
 }
 
 function changeHandler() {
-  setNoteConfig()
+  if (!oscillator) return
+  oscillator.type = waveType.value
+  oscillator.frequency.value = frequency.value
+  oscillator.detune.value = detune.value
 }
 
 function reset() {
   waveType.value = 'sine'
   frequency.value = 440
   detune.value = 0
-  setNoteConfig()
-}
-
-function play() {
-  isPlaying.value = true
-  gainNode.connect(audioCtx.destination)
+  changeHandler()
 }
 
 function stop() {
   isPlaying.value = false
-  gainNode.disconnect(audioCtx.destination)
+  gainNode.disconnect()
+  mic.stop()
+  analyser.disconnect()
+  sampling.pause()
+  micOutput.value = ''
 }
 
-function setNoteConfig() {
-  if (sourceType.value === '0' && source && 'type' in source) {
-    const osc = source as OscillatorNode
-    osc.type = waveType.value
-    osc.frequency.value = frequency.value
-    osc.detune.value = detune.value
-  }
+function release() {
+  stop()
+  oscillator?.stop()
+  oscillator?.disconnect()
+  oscillator = undefined
+  player.value?.pause()
+  audioSource?.disconnect()
 }
 
-function getUserMic(stream: MediaStream) {
-  micStream = stream
-  source = audioCtx.createMediaStreamSource(stream)
-  const processor = audioCtx.createScriptProcessor(1024, 1, 1)
-  processor.onaudioprocess = (e) => {
-    const input = e.inputBuffer.getChannelData(0)
-    const output = e.outputBuffer.getChannelData(0)
-    for (let i = 0; i < input.length; i++) {
-      output[i] = input[i]
-    }
-    micOutput.value = output
-  }
-  source.connect(processor)
-  processor.connect(gainNode)
-}
-
-watch(sourceType, (n, p) => {
-  if (isPlaying.value) {
-    stop()
-  }
-  if (source) {
-    if (p === '0' && 'stop' in source) (source as OscillatorNode).stop()
-    else if (p === '1') (document.querySelector('audio') as HTMLAudioElement)?.pause()
-    else if (p === '2') micStream?.getAudioTracks()[0].stop()
-  }
-  switch (n) {
-    default:
-    case '0':
-      source = audioCtx.createOscillator()
-      source.start()
-      source.connect(gainNode)
-      break
-    case '1': {
-      const audio = document.querySelector('audio') as HTMLAudioElement
-      audio.play()
-      if (!audioSource) {
-        audioSource = audioCtx.createMediaElementSource(audio)
-      }
-      source = audioSource
-      source.connect(gainNode)
-      break
-    }
-    case '2':
-      navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-        .then(getUserMic)
-        .catch(e => console.error(e))
-      break
+watch(sourceType, type => {
+  release()
+  if (type === '0') {
+    oscillator = audioCtx.createOscillator()
+    changeHandler()
+    oscillator.connect(gainNode)
+    oscillator.start()
+  } else if (type === '1' && player.value) {
+    // In the article the <audio> clock and the output gate are independent.
+    audioSource ??= audioCtx.createMediaElementSource(player.value)
+    audioSource.connect(gainNode)
+    void player.value.play().catch(() => {
+      // Native controls remain available when autoplay is blocked.
+    })
   }
 }, { immediate: true })
 
-onMounted(() => {
-  audioUnlock(audioCtx)
-  setNoteConfig()
-})
-
-onBeforeUnmount(() => {
-  if (isPlaying.value) gainNode.disconnect(audioCtx.destination)
-  if (micStream) micStream.getAudioTracks()[0].stop()
-})
+onBeforeUnmount(release)
 </script>
-<style lang="scss" scoped>
-#source {
-  > button {
-    margin: 10px;
-  }
-  #config {
-    display: flex;
-    justify-content: space-around;
-    flex-direction: column;
-    > .audio-note {
-      width: 50vw;
-      min-width: 300px;
-      margin: 15px auto;
-      border: solid 1px #d9d9d9;
-      > h3 {
-        text-align: left;
-        margin: 10px;
-        color: #1e293b;
-        > span {
-          display: inline-block;
-          width: 100px;
-          text-align: right;
-        }
-      }
-      .item {
-        display: flex;
-        width: 100%;
-        max-width: 800px;
-        margin: 5px auto;
-        padding: 10px;
-        max-height: 60vh;
-        overflow: hidden;
-        color: #1e293b;
-        > audio {
-          margin: auto;
-        }
-        > label {
-          display: inline-block;
-          min-width: 150px;
-          text-align: right;
-          > span {
-            font-weight: 600;
-            display: inline-block;
-            width: 50px;
-            text-align: center;
-          }
-        }
-        > input {
-          width: 100%;
-          max-width: 600px;
-          margin: 0 20px;
-        }
-        > select {
-          margin: 0 20px;
-        }
-      }
-    }
-  }
-}
 
-html.dark #source {
-  #config .audio-note {
-    border-color: #475569;
-    > h3, .item {
-      color: #e2e8f0;
-    }
-  }
+<style scoped>
+.samples {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 45vh;
+  overflow-y: auto;
+  font-size: .8rem;
+  user-select: text;
 }
 </style>

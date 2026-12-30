@@ -1,41 +1,59 @@
-name: Node CI
-
+name: Web Audio CI
 on:
+  pull_request:
+    branches: [master]
   push:
-    branches:
-      - master
+    branches: [master]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-deploy:
+  check:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run test:run
+      - run: pnpm run build
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 24
-
-    - name: Setup pnpm
-      uses: pnpm/action-setup@v2
-      with:
-        version: latest
-
-    - name: Install dependencies
-      run: pnpm install
-
-    - name: Build project
-      run: pnpm run build
-
-    - name: Create .nojekyll file
-      run: touch dist/.nojekyll
-
-    - name: Deploy to GitHub Pages
-      uses: JamesIves/github-pages-deploy-action@v4
-      with:
-        branch: gh-pages
-        folder: dist
-        token: ${{ secrets.GITHUB_TOKEN }}
+  # Cloudflare Workers Builds serves the root build. Keep existing Pages links
+  # working throughout the cutover, including hashes in the original articles.
+  pages:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: web-audio-pages
+    env:
+      REDIRECT: ${{ vars.WEB_AUDIO_REDIRECT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        if: env.REDIRECT != 'true'
+      - uses: actions/setup-node@v4
+        if: env.REDIRECT != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build Pages fallback
+        if: env.REDIRECT != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:pages
+      - name: Prepare Pages redirect
+        if: env.REDIRECT == 'true'
+        run: cp -R legacy-pages dist-pages
+      - run: touch dist-pages/.nojekyll
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: dist-pages
