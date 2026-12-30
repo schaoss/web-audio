@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>微笑的八分音符</title>
+  <g stroke="#15334a" stroke-linejoin="round">
+    <path fill="#ffcf55" stroke-width="3.5" d="M15 4 Q16 12 24 13 Q16 14 15 22 Q14 14 6 13 Q14 12 15 4Z"/>
+    <path fill="#54e4c5" stroke-width="4.5" d="M34 28V7Q34 1 40 4C45 7 46 12 53 16Q66 24 56 37Q52 41 51 35Q50 29 44 27V44C44 54 33 61 21 61C10 61 3 55 3 46C3 34 17 24 34 28Z"/>
+    <path fill="none" stroke-linecap="round" stroke-width="4" d="M19 49 Q23 55 28 49"/>
+  </g>
+  <g fill="#15334a">
+    <ellipse cx="14" cy="42" rx="3" ry="3.7"/>
+    <ellipse cx="33" cy="42" rx="3" ry="3.7"/>
+  </g>
+  <g fill="#ff8a80">
+    <ellipse cx="11.5" cy="48" rx="3.8" ry="2.3"/>
+    <ellipse cx="35.5" cy="48" rx="3.8" ry="2.3"/>
+  </g>
+</svg>
