@@ -3,14 +3,15 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Guitar Tuner 2.0
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
+        microphone
         @click="clickHandler"
       >
         On / Off
-      </button>
+      </PlaybackButton>
     </div>
     <MicStatus
       :active="isPlaying"
@@ -32,6 +33,8 @@
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
 import { computed, ref } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 import { useMicPlayback } from '@/composables/useMicPlayback'

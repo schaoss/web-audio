@@ -3,15 +3,16 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       VoiceChanger
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
+      <PlaybackButton
+        :active="isPlaying"
+        microphone
         :disabled="!processor"
-        :aria-pressed="isPlaying"
         @click="clickHandler"
       >
         On / Off
-      </button>
+      </PlaybackButton>
     </div>
     <p
       v-if="loadError"
@@ -28,30 +29,23 @@
     />
     <div id="config">
       <div class="audio-note">
-        <div class="item">
-          <label for="pitchRatio">頻率倍率 : <span>{{ pitchRatio }}</span></label>
-          <input
-            id="pitchRatio"
-            v-model.number="pitchRatio"
-            type="range"
-            min="0.5"
-            max="2"
-            step="0.01"
-            class="accent-primary"
-          >
-        </div>
-        <div class="item">
-          <label for="overlapRatio">重疊率 : <span>{{ overlapRatio }}</span></label>
-          <input
-            id="overlapRatio"
-            v-model.number="overlapRatio"
-            type="range"
-            min="0.1"
-            max="1"
-            step="0.01"
-            class="accent-primary"
-          >
-        </div>
+        <RangeControl
+          id="pitchRatio"
+          v-model="pitchRatio"
+          label="頻率倍率"
+          unit="×"
+          :min="0.5"
+          :max="2"
+          :step="0.01"
+        />
+        <RangeControl
+          id="overlapRatio"
+          v-model="overlapRatio"
+          label="重疊率"
+          :min="0.1"
+          :max="1"
+          :step="0.01"
+        />
         <AudioPlot
           ref="plot"
           color="#36bf4b"
@@ -62,6 +56,9 @@
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { ref, shallowRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 import { useMicPlayback } from '@/composables/useMicPlayback'

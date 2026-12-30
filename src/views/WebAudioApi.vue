@@ -3,14 +3,12 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Hello, Web Audio API
     </h1>
+    <DemoGuide />
     <div class="text-center my-4">
-      <button
-        class="btn"
-        :aria-pressed="isPlaying"
+      <PlaybackButton
+        :active="isPlaying"
         @click="clickHandler"
-      >
-        Play / Pause
-      </button>
+      />
       <button
         class="btn"
         @click="reset"
@@ -46,48 +44,39 @@
             </option>
           </select>
         </div>
-        <div class="item">
-          <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
-          <input
-            id="frequencyRange"
-            v-model.number="frequency"
-            type="range"
-            min="0"
-            max="4000"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
-        <div class="item">
-          <label for="detuneRange">detune : <span>{{ detune }}</span> </label>
-          <input
-            id="detuneRange"
-            v-model.number="detune"
-            type="range"
-            min="-2000"
-            max="2000"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="frequencyRange"
+          v-model="frequency"
+          label="frequency"
+          unit="Hz"
+          :min="0"
+          :max="4000"
+          :step="1"
+          @input="changeHandler"
+        />
+        <RangeControl
+          id="detuneRange"
+          v-model="detune"
+          label="detune"
+          unit="ct"
+          :min="-2000"
+          :max="2000"
+          :step="1"
+          @input="changeHandler"
+        />
       </div>
       <div class="audio-note">
         <h3><span>增益節點</span></h3>
-        <div class="item">
-          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
-          <input
-            id="volumeRange"
-            v-model.number="volume"
-            type="range"
-            min="0"
-            max="5"
-            step="0.1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="volumeRange"
+          v-model="volume"
+          label="volume"
+          unit="×"
+          :min="0"
+          :max="5"
+          :step="0.1"
+          @input="changeHandler"
+        />
       </div>
       <div class="audio-note">
         <h3><span>濾波器節點</span></h3>
@@ -128,51 +117,44 @@
             </option>
           </select>
         </div>
-        <div class="item">
-          <label for="filterF">filterF : <span>{{ filterF }}</span> </label>
-          <input
-            id="filterF"
-            v-model.number="filterF"
-            type="range"
-            min="0"
-            max="4000"
-            step="1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
-        <div class="item">
-          <label for="filterQ">filterQ : <span>{{ filterQ }}</span> </label>
-          <input
-            id="filterQ"
-            v-model.number="filterQ"
-            type="range"
-            min="0.01"
-            max="1000"
-            step="0.01"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
-        <div class="item">
-          <label for="filterGain">filterGain : <span>{{ filterGain }}</span> </label>
-          <input
-            id="filterGain"
-            v-model.number="filterGain"
-            type="range"
-            min="0"
-            max="5"
-            step="0.1"
-            class="accent-primary"
-            @input="changeHandler"
-          >
-        </div>
+        <RangeControl
+          id="filterF"
+          v-model="filterF"
+          label="filterF"
+          unit="Hz"
+          :min="0"
+          :max="4000"
+          :step="1"
+          @input="changeHandler"
+        />
+        <RangeControl
+          id="filterQ"
+          v-model="filterQ"
+          label="filterQ"
+          :min="0.01"
+          :max="1000"
+          :step="0.01"
+          @input="changeHandler"
+        />
+        <RangeControl
+          id="filterGain"
+          v-model="filterGain"
+          label="filterGain"
+          unit="dB"
+          :min="0"
+          :max="5"
+          :step="0.1"
+          @input="changeHandler"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
+import RangeControl from '@/components/RangeControl.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useAudioContext } from '@/composables/useAudioContext'
 

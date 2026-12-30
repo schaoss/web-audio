@@ -6,6 +6,7 @@
     <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
       Tone.js
     </h1>
+    <DemoGuide />
     <div class="content max-w-2xl mx-auto my-8 p-6 bg-white dark:bg-slate-800 rounded-lg shadow-lg">
       <h2 class="text-2xl font-bold text-center mb-4 dark:text-slate-300">
         {{ getChord }}
@@ -14,19 +15,18 @@
         {{ notes[0] }}, {{ notes[1] }}, {{ notes[2] }}, {{ notes[3] }}
       </h3>
       <div class="text-center">
-        <button
-          class="btn"
-          :aria-pressed="isPlaying"
+        <PlaybackButton
+          :active="isPlaying"
           @click="clickHandler"
-        >
-          Play / Pause
-        </button>
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import DemoGuide from '@/components/DemoGuide.vue'
+import PlaybackButton from '@/components/PlaybackButton.vue'
 import { ref, computed, onBeforeUnmount } from 'vue'
 import * as Tone from 'tone'
 import { Chord } from 'tonal'
