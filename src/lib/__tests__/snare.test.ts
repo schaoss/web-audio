@@ -1,18 +1,20 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 
 vi.mock('tone', () => ({
-  Filter: vi.fn().mockImplementation(function FilterMock() { return {} }),
-  NoiseSynth: vi.fn().mockImplementation(function NoiseSynthMock(this: any) {
-    ;(this as any).connect = vi.fn().mockReturnThis()
-    ;(this as any).triggerAttack = vi.fn()
-    ;(this as any).toDestination = vi.fn()
-  }),
-  Synth: vi.fn(),
-  PolySynth: vi.fn().mockImplementation(function PolySynthMock(this: any) {
-    ;(this as any).triggerAttackRelease = vi.fn()
-    ;(this as any).toDestination = vi.fn()
-    ;(this as any).maxPolyphony = 0
-  })
+  Filter: class {
+    toDestination = vi.fn()
+    dispose = vi.fn()
+  },
+  NoiseSynth: class {
+    connect = vi.fn().mockReturnThis()
+    triggerAttack = vi.fn()
+    dispose = vi.fn()
+  },
+  Synth: class {
+    triggerAttackRelease = vi.fn()
+    toDestination = vi.fn()
+    dispose = vi.fn()
+  }
 }))
 
 describe('Snare', () => {

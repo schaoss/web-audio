@@ -1,39 +1,83 @@
-  <template>
+<template>
   <div id="panner-node">
-    <h1 class="text-3xl font-bold text-center my-8 dark:text-white">2D Panner Node</h1>
+    <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
+      2D Panner Node
+    </h1>
     <div class="text-center my-4">
-      <button class="btn" @click="clickHandler"> Play / Pause </button>
-      <button class="btn" @click="reset"> Reset </button>
+      <button
+        class="btn"
+        :aria-pressed="isPlaying"
+        @click="clickHandler"
+      >
+        Play / Pause
+      </button>
+      <button
+        class="btn"
+        @click="reset"
+      >
+        Reset
+      </button>
     </div>
     <div id="config">
       <div class="audio-note">
         <h3><span>音源</span></h3>
         <div class="item">
-          <label for="frequency">frequency : <span>{{frequency}}</span> </label>
-          <input type="range" min="0" max="1960" step="1" id="frequencyRange" v-model="frequency" @input="changeHandler" class="accent-primary">
+          <label for="frequencyRange">frequency : <span>{{ frequency }}</span> </label>
+          <input
+            id="frequencyRange"
+            v-model.number="frequency"
+            type="range"
+            min="0"
+            max="1960"
+            step="1"
+            class="accent-primary"
+            @input="changeHandler"
+          >
         </div>
       </div>
       <div class="audio-note">
         <h3><span>增益節點</span></h3>
         <div class="item">
-          <label for="volume">volume : <span>{{volume}}</span> </label>
-          <input type="range" min="0" max="5" step="0.1" id="volumeRange" v-model="volume" @input="changeHandler" class="accent-primary">
+          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
+          <input
+            id="volumeRange"
+            v-model.number="volume"
+            type="range"
+            min="0"
+            max="5"
+            step="0.1"
+            class="accent-primary"
+            @input="changeHandler"
+          >
         </div>
       </div>
     </div>
-    <div id="drag-area" data-role="drag-drop-container" v-on="dragEvent">
-      <div id="listener" :style="{left: dragData.listener.x + 'px', top: dragData.listener.y + 'px'}"> 聽者 </div>
-      <div id="source" :style="{left: dragData.source.x + 'px', top: dragData.source.y + 'px'}"> 音源 </div>
+    <div
+      id="drag-area"
+      ref="area"
+      data-role="drag-drop-container"
+    >
+      <button
+        v-for="(position, key) in dragData"
+        :id="key"
+        :key="key"
+        :style="{left: position.x + 'px', top: position.y + 'px'}"
+        @pointerdown="grab"
+        @pointermove="move($event, key)"
+        @keydown="nudge($event, key)"
+      >
+        {{ key === 'source' ? '音源' : '聽者' }}
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import audioUnlock from '../lib/audioUnlock'
+import { useResizeObserver } from '@vueuse/core'
+import { reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { useAudioContext } from '@/composables/useAudioContext'
 
-const AudioContextClass = window.AudioContext || window.webkitAudioContext
-const audioCtx = new AudioContextClass()
+const { audioCtx, resume } = useAudioContext()
 const oscillator = audioCtx.createOscillator()
 const gainNode = audioCtx.createGain()
 const panner = audioCtx.createPanner()
@@ -45,7 +89,7 @@ const frequency = ref(440)
 const detune = ref(0)
 const volume = ref(1)
 
-const draggingElem = ref('')
+const area = ref<HTMLElement>()
 const dragData = reactive({
   listener: { x: 0, y: 0 },
   source: { x: 0, y: 0 }
@@ -67,14 +111,15 @@ function changeHandler() {
 function reset() {
   frequency.value = 440
   volume.value = 1
-  dragData.listener.x = window.innerWidth / 2 + 20
-  dragData.listener.y = window.innerHeight / 2 - 50
-  dragData.source.x = window.innerWidth / 2 - 20
-  dragData.source.y = window.innerHeight / 2 + 50
+  const x = (area.value!.clientWidth - diameter) / 2
+  const y = (area.value!.clientHeight - diameter) / 2
+  setPosition('listener', x + 20, y - 50)
+  setPosition('source', x - 20, y + 50)
   setNoteConfig()
 }
 
 function play() {
+  resume()
   panner.connect(audioCtx.destination)
 }
 
@@ -87,156 +132,108 @@ function setNoteConfig() {
   oscillator.frequency.value = frequency.value
   oscillator.detune.value = detune.value
   gainNode.gain.value = volume.value
-  panner.setPosition(dragData.source.x, dragData.source.y, 1)
-  listener.setPosition(dragData.listener.x, dragData.listener.y, 0)
 }
 
-const dragEvent = computed(() => ({
-  mousedown: (e: MouseEvent) => {
-    const id = (e.target as HTMLElement).id
-    if (id === 'source' || id === 'listener') draggingElem.value = id
-  },
-  mousemove: (e: MouseEvent) => {
-    if (!draggingElem.value) return
-    const key = draggingElem.value as 'source' | 'listener'
-    dragData[key].x = e.clientX - 25
-    dragData[key].y = e.clientY - 25
-    setNoteConfig()
-    e.preventDefault()
-  },
-  mouseup: () => { draggingElem.value = '' },
-  touchstart: (e: TouchEvent) => {
-    const id = (e.target as HTMLElement).id
-    if (id === 'source' || id === 'listener') draggingElem.value = id
-  },
-  touchmove: (e: TouchEvent) => {
-    if (!draggingElem.value) return
-    const key = draggingElem.value as 'source' | 'listener'
-    dragData[key].x = e.touches[0].pageX - 25
-    dragData[key].y = e.touches[0].pageY - 25
-    setNoteConfig()
-    e.preventDefault()
-  },
-  touchend: () => { draggingElem.value = '' }
-}))
+type Target = keyof typeof dragData
+const diameter = 70
+let offsetX = 0
+let offsetY = 0
+
+function setPosition(key: Target, x: number, y: number) {
+  const bounds = area.value!
+  const point = dragData[key]
+  point.x = Math.max(0, Math.min(x, bounds.clientWidth - diameter))
+  point.y = Math.max(0, Math.min(y, bounds.clientHeight - diameter))
+  const node = key === 'listener' ? listener : panner
+  node.positionX.value = point.x
+  node.positionY.value = point.y
+}
+
+function grab(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0) return
+  const target = event.currentTarget as HTMLElement
+  const rect = target.getBoundingClientRect()
+  offsetX = event.clientX - rect.left
+  offsetY = event.clientY - rect.top
+  target.setPointerCapture(event.pointerId)
+}
+
+function move(event: PointerEvent, key: Target) {
+  if (!(event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) return
+  const bounds = area.value!
+  const rect = bounds.getBoundingClientRect()
+  setPosition(key, event.clientX - rect.left - bounds.clientLeft - offsetX,
+    event.clientY - rect.top - bounds.clientTop - offsetY)
+}
+
+function nudge(event: KeyboardEvent, key: Target) {
+  const shifts: Record<string, number[]> = {
+    ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5],
+  }
+  const delta = shifts[event.key]
+  if (!delta) return
+  event.preventDefault()
+  setPosition(key, dragData[key].x + delta[0], dragData[key].y + delta[1])
+}
+
+useResizeObserver(area, () => {
+  setPosition('listener', dragData.listener.x, dragData.listener.y)
+  setPosition('source', dragData.source.x, dragData.source.y)
+})
 
 onMounted(() => {
-  audioUnlock(audioCtx)
-  reset()
-  setNoteConfig()
+  panner.positionZ.value = 1
   panner.rolloffFactor = 0.1
+  reset()
   oscillator.connect(gainNode)
   gainNode.connect(panner)
   oscillator.start()
 })
 
-  onBeforeUnmount(() => {
-    if (isPlaying.value) {
-      panner.disconnect(audioCtx.destination)
-      isPlaying.value = false
-    }
-  })
+onBeforeUnmount(() => {
+  oscillator.stop()
+  if (isPlaying.value) stop()
+})
 </script>
+
 <style lang="scss" scoped>
-#panner-node {
-  max-height: 100vh;
-  > button {
-    margin: 10px;
+#config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  .audio-note {
+    margin-bottom: 0;
   }
-  #config {
-    display: flex;
-    justify-content: center;
-    flex-direction: row;
-    margin: auto;
-    max-width: 50vw;
-    min-width: 300px;
-    > .audio-note {
-      flex: 1;
-      box-sizing: border-box;
-      margin: 15px auto;
-      border: solid 1px #d9d9d9;
-      > h3 {
-        text-align: center;
-        margin: 10px;
-        color: #1e293b;
-        > span {
-          display: inline-block;
-        }
-      }
-      > .item {
-        display: flex;
-        width: 100%;
-        margin: 5px auto;
-        padding: 10px;
-        color: #1e293b;
-        > label {
-          display: inline-block;
-          min-width: 50px;
-          text-align: right;
-          > span {
-            font-weight: 600;
-            display: inline-block;
-            text-align: center;
-          }
-        }
-        > input {
-          width: 100%;
-          max-width: 600px;
-          margin: 0 20px;
-        }
-        > select {
-          margin: 0 20px;
-        }
-      }
-    }
-  }
-  #drag-area {
-    width: 50vw;
-    min-width: 300px;
-    height: 400px;
-    border: solid 1px #d9d9d9;
-    margin: auto;
-    overflow: hidden;
-  }
-  #listener {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
-    position: absolute;
-    width: 70px;
-    height: 70px;
-    border-radius: 50%;
-    background-color: #3692be;
-    color: white;
-    font-size: 16px;
-    font-weight: 500;
-  }
-  #source {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
-    position: absolute;
-    width: 70px;
-    height: 70px;
-    border-radius: 50%;
-    background-color: #bf8f36;
-    color: white;
-    font-size: 16px;
-    font-weight: 500;
+  .item {
+    grid-template-columns: 1fr;
   }
 }
 
-html.dark #panner-node {
-  #config .audio-note {
-    border-color: #475569;
-    > h3, > .item {
-      color: #e2e8f0;
+#drag-area {
+  position: relative;
+  margin: 16px auto;
+  height: clamp(240px, 48dvh, 400px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: radial-gradient(var(--border) 1px, transparent 1px) center / 20px 20px;
+
+  button {
+    user-select: none;
+    touch-action: none;
+    position: absolute;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background-color: #277ba3;
+    color: white;
+    font-weight: 500;
+    cursor: grab;
+    &:active {
+      cursor: grabbing;
     }
   }
-  #drag-area {
-    border-color: #475569;
+  #source {
+    background-color: #99691c;
   }
 }
 </style>

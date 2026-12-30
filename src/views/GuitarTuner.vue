@@ -1,48 +1,106 @@
 <template>
   <div id="guitar-tuner">
-    <h1 class="text-3xl font-bold text-center my-8 dark:text-white"> Guitar Tuner </h1>
+    <h1 class="text-3xl font-bold text-center my-8 dark:text-white">
+      Guitar Tuner
+    </h1>
     <div class="text-center my-4">
-      <button class="btn" @click="playHandler"> Play / Pause </button>
-      <button class="btn" @click="reset"> Reset </button>
+      <button
+        class="btn"
+        :aria-pressed="isPlaying"
+        @click="playHandler"
+      >
+        Play / Pause
+      </button>
+      <button
+        class="btn"
+        @click="reset"
+      >
+        Reset
+      </button>
     </div>
     <div id="config">
       <div class="audio-note">
         <h3><span>設定</span></h3>
         <div class="item">
-          <label for="standardA4">A4 : <span>{{standardA4}}</span> </label>
-          <input type="range" min="430" max="450" step="1" id="standardA4Range" v-model="standardA4" @input="changeConfigHandler" class="accent-primary">
+          <label for="standardA4Range">A4 : <span>{{ standardA4 }}</span> </label>
+          <input
+            id="standardA4Range"
+            v-model.number="standardA4"
+            type="range"
+            min="430"
+            max="450"
+            step="1"
+            class="accent-primary"
+            @input="changeConfigHandler"
+          >
         </div>
         <div class="item">
-          <label for="tuning">調弦法 : <span></span></label>
-          <select id="tuning" v-model="tuning" @change="changeTuningHandler" class="styled-select">
-            <option value='standard' selected>標準</option>
-            <option value='1-step-down'>降全音</option>
-            <option value='drop-d'>Drop D</option>
-            <option value='open-e'>Open E</option>
-            <option value='open-d'>Open D</option>
+          <label for="tuning">調弦法 : <span /></label>
+          <select
+            id="tuning"
+            v-model="tuning"
+            class="styled-select"
+            @change="changeTuningHandler"
+          >
+            <option
+              value="standard"
+              selected
+            >
+              標準
+            </option>
+            <option value="1-step-down">
+              降全音
+            </option>
+            <option value="drop-d">
+              Drop D
+            </option>
+            <option value="open-e">
+              Open E
+            </option>
+            <option value="open-d">
+              Open D
+            </option>
           </select>
         </div>
         <div class="item">
-          <label for="volume">volume : <span>{{volume}}</span> </label>
-          <input type="range" min="0" max="5" step="0.1" id="volumeRange" v-model="volume" @input="changeConfigHandler" class="accent-primary">
+          <label for="volumeRange">volume : <span>{{ volume }}</span> </label>
+          <input
+            id="volumeRange"
+            v-model.number="volume"
+            type="range"
+            min="0"
+            max="5"
+            step="0.1"
+            class="accent-primary"
+            @input="changeConfigHandler"
+          >
         </div>
       </div>
     </div>
     <div id="notes">
-      <div class="note" v-for="n in noteArr" :key="n" @click="changeNoteHandler(n)">{{n}}</div>
+      <button
+        v-for="n in noteArr"
+        :key="n"
+        class="note"
+        :aria-pressed="note === n"
+        @click="changeNoteHandler(n)"
+      >
+        {{ n }}
+      </button>
     </div>
     <div id="display">
-      <h1 class="text-3xl font-bold text-center my-8">{{note}}</h1>
+      <h1 class="text-3xl font-bold text-center my-8">
+        {{ note }}
+      </h1>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import audioUnlock from '../lib/audioUnlock'
+import { useAudioContext } from '@/composables/useAudioContext'
 
-const AudioContextClass = window.AudioContext || window.webkitAudioContext
-const audioCtx = new AudioContextClass()
+const { audioCtx, resume } = useAudioContext()
 const oscillator = audioCtx.createOscillator()
 const gainNode = audioCtx.createGain()
 
@@ -92,14 +150,16 @@ function playHandler() {
     stop()
     note.value = '-'
   } else {
-    changeNoteHandler(noteArr.value[0])
+    changeNoteHandler(note.value === '-' ? noteArr.value[0] : note.value)
     play()
   }
   isPlaying.value = !isPlaying.value
 }
 
 function changeTuningHandler() {
+  const string = noteArr.value.indexOf(note.value)
   noteArr.value = getTuningNoteArr()
+  if (string >= 0) changeNoteHandler(noteArr.value[string])
 }
 
 function changeNoteHandler(n: string) {
@@ -118,10 +178,11 @@ function reset() {
   standardA4.value = 440
   detune.value = 0
   volume.value = 1
-  setNoteConfig()
+  changeConfigHandler()
 }
 
 function play() {
+  resume()
   gainNode.connect(audioCtx.destination)
 }
 
@@ -152,106 +213,36 @@ function getTuningNoteArr(): string[] {
 }
 
 onMounted(() => {
-  audioUnlock(audioCtx)
   setNoteConfig()
   oscillator.connect(gainNode)
   oscillator.start()
 })
 
 onBeforeUnmount(() => {
+  oscillator.stop()
   if (isPlaying.value) gainNode.disconnect(audioCtx.destination)
 })
 </script>
 
-<style lang="scss" scoped>
-#guitar-tuner {
-  > button {
-    margin: 10px;
-  }
-  #config {
-    display: flex;
-    justify-content: space-around;
-    flex-direction: column;
-    > .audio-note {
-      width: 50vw;
-      min-width: 300px;
-      margin: 15px auto;
-      border: solid 1px #d9d9d9;
-      > h3 {
-        text-align: left;
-        margin: 10px;
-        color: #1e293b;
-        > span {
-          display: inline-block;
-          width: 100px;
-          text-align: right;
-        }
-      }
-      > .item {
-        display: flex;
-        width: 100%;
-        max-width: 800px;
-        margin: 5px auto;
-        padding: 10px;
-        color: #1e293b;
-        > label {
-          display: inline-block;
-          min-width: 150px;
-          text-align: right;
-          > span {
-            font-weight: 600;
-            display: inline-block;
-            width: 50px;
-            text-align: center;
-          }
-        }
-        > input {
-          width: 100%;
-          max-width: 600px;
-          margin: 0 20px;
-        }
-        > select {
-          margin: 0 20px;
-        }
-      }
-    }
-  }
-  #notes {
-    width: 50%;
-    min-width: 300px;
-    margin: auto;
-    display: flex;
-    justify-content: space-around;
-    flex-flow: wrap;
-    > .note {
-      min-width: 70px;
-      box-sizing: border-box;
-      padding: 20px;
-      margin: 10px;
-      cursor: pointer;
-      border: solid 1px #d9d9d9;
-      background-color: #f9f9f9;
-    }
-  }
-  #display h1 {
-    color: #1e293b;
-  }
+<style scoped>
+#notes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
 }
-
-html.dark #guitar-tuner {
-  #config .audio-note {
-    border-color: #475569;
-    > h3, .item {
-      color: #e2e8f0;
-    }
-  }
-  #notes .note {
-    border-color: #475569;
-    background-color: #1e293b;
-    color: #e2e8f0;
-  }
-  #display h1 {
-    color: #e2e8f0;
-  }
+.note {
+  padding: 18px 0;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.note:hover, .note[aria-pressed="true"] {
+  border-color: #3692be;
+  box-shadow: inset 0 0 0 1px #3692be;
+}
+@media (max-width: 480px) {
+  #notes { grid-template-columns: repeat(3, 1fr); }
 }
 </style>

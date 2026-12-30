@@ -1,49 +1,120 @@
 <template>
-  <div id="app" class="font-sans text-slate-dark dark:text-slate-300 dark:bg-slate-900 h-screen overflow-hidden">
+  <div
+    class="shell font-sans text-slate-dark dark:text-slate-300 dark:bg-slate-900 overflow-hidden"
+    @keydown.esc="closeMenu"
+  >
     <!-- Backdrop overlay -->
     <Transition name="fade">
       <div
         v-if="isShow"
         class="fixed inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-sm z-40"
-        @click="toggleMenu()"
+        @click="closeMenu"
       />
     </Transition>
 
     <!-- Sidebar -->
     <aside
-      class="fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-800 shadow-2xl z-50 transform transition-transform duration-300 ease-out"
-      :class="isShow ? 'translate-x-0' : '-translate-x-full'"
+      id="navigation"
+      ref="sidebar"
+      :inert="!isShow"
+      class="fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-800 z-50 transform transition-transform duration-300 ease-out"
+      :class="isShow ? 'translate-x-0 shadow-2xl' : '-translate-x-full'"
     >
-      <Nav @click="isShow = false" />
+      <Nav @click="closeMenu" />
     </aside>
 
     <!-- Menu trigger button -->
     <button
+      v-if="$route.name !== 'Sequencer' || isShow"
       id="menuTrigger"
+      ref="trigger"
+      aria-controls="navigation"
+      :aria-expanded="isShow"
       class="menu-trigger"
-      :class="{ 'left-72': isShow }"
+      :class="{ open: isShow }"
+      :aria-label="isShow ? '關閉選單' : '開啟選單'"
       @click="toggleMenu()"
-      aria-label="Toggle menu"
     >
-      <i class="fas text-lg" :class="isShow ? 'fa-times' : 'fa-bars'" />
+      <i
+        class="fas text-lg"
+        :class="isShow ? 'fa-times' : 'fa-bars'"
+      />
     </button>
 
     <!-- Main content -->
-    <main class="h-full overflow-auto">
-      <router-view />
+    <main
+      ref="content"
+      :inert="isShow"
+      class="h-full overflow-auto"
+    >
+      <router-view v-slot="{ Component }">
+        <component :is="Component">
+          <template #menu>
+            <button
+              ref="inlineTrigger"
+              class="inline-menu"
+              aria-label="範例目錄"
+              aria-controls="navigation"
+              :aria-expanded="isShow"
+              @click="toggleMenu"
+            >
+              <i
+                class="fas fa-bars"
+                aria-hidden="true"
+              />
+            </button>
+          </template>
+        </component>
+      </router-view>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useToggle } from '@vueuse/core'
+import { nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Nav from '@/components/Nav.vue'
 
-const [isShow, toggleMenu] = useToggle(false)
+const isShow = ref(false)
+const sidebar = ref<HTMLElement>()
+const trigger = ref<HTMLButtonElement>()
+const inlineTrigger = ref<HTMLButtonElement>()
+const content = ref<HTMLElement>()
+const route = useRoute()
+
+async function closeMenu() {
+  if (!isShow.value) return
+  isShow.value = false
+  await nextTick()
+  const opener = inlineTrigger.value ?? trigger.value
+  opener?.focus({ preventScroll: true })
+}
+
+async function toggleMenu() {
+  if (isShow.value) return closeMenu()
+  isShow.value = true
+  await nextTick()
+  sidebar.value?.querySelector<HTMLElement>('.router-link-exact-active')?.focus()
+}
+
+watch(() => route.path, () => {
+  closeMenu()
+  content.value?.scrollTo(0, 0)
+})
 </script>
 
 <style>
-/* Scrollbar styling */
+.shell {
+  height: 100vh;
+  height: 100dvh;
+}
+#navigation {
+  width: min(16rem, 100vw - 64px);
+}
+#menuTrigger.open {
+  left: min(17rem, 100vw - 52px);
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;

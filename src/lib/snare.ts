@@ -1,13 +1,16 @@
 import type { Unit } from 'tone'
-import { Filter, NoiseSynth, Synth, PolySynth } from 'tone'
+import { Filter, NoiseSynth, Synth } from 'tone'
+
+const snareNotes = ['C2', 'D#2', 'G2'] as const
 
 interface SnareOptions {
   volume: number
 }
 
 export default class Snare {
+  private lowPass: Filter
   private noise: NoiseSynth
-  private poly: PolySynth
+  private voices: Synth[]
 
   constructor({ volume }: SnareOptions) {
     const lowPass = new Filter({
@@ -28,7 +31,7 @@ export default class Snare {
       }
     }).connect(lowPass)
 
-    const poly = new PolySynth(Synth, {
+    this.voices = snareNotes.map(() => new Synth({
       volume: volume + 6,
       oscillator: {
         partials: [0, 2, 3, 4]
@@ -40,22 +43,27 @@ export default class Snare {
         release: 0.08,
         releaseCurve: 'exponential'
       }
-    })
+    }))
 
+    this.lowPass = lowPass
     this.noise = noise
-    this.poly = poly
-    this.poly.maxPolyphony = 6
   }
 
   trigger(time: Unit.Time): this {
     this.noise.triggerAttack(time)
-    this.poly.triggerAttackRelease(['C2', 'D#2', 'G2'], '16n', time)
+    snareNotes.forEach((note, i) => this.voices[i].triggerAttackRelease(note, '16n', time))
     return this
   }
 
+  dispose() {
+    this.noise.dispose()
+    this.lowPass.dispose()
+    this.voices.forEach(voice => voice.dispose())
+  }
+
   toDestination(): this {
-    this.noise.toDestination()
-    this.poly.toDestination()
+    this.lowPass.toDestination()
+    this.voices.forEach(voice => voice.toDestination())
     return this
   }
 }

@@ -2,7 +2,7 @@
   <div id="tone">
     <h1> Tone.js </h1>
     <div class="content">
-      <button @click="clickHandler"></button>
+      <button @click="clickHandler" />
     </div>
   </div>
 </template>
